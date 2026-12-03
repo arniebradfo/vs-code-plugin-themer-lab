@@ -100,7 +100,7 @@
     "@types/yauzl": "^3.4.0",
     "@types/yazl": "3.3.1",
     "@vscode/test-electron": "^3.1.0",
-    "@vscode/vsce": "4.1.2-0",
+    "@vscode/vsce": "4.1.2-5",
     "esbuild": "^0.28.2",
     "marked": "^18.2.1",
     "parse5": "^8.1.1",
