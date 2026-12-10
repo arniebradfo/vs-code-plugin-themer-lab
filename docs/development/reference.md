@@ -41,8 +41,9 @@ High-contrast themes are not included.
 Each mode keeps its own valid UI/syntax draft in memory, including adjustment modes,
 manual values, and exact handoff captures. Switching back restores those edits.
 Reset affects only the current mode. Drafts survive closing/reopening the panel
-in the same extension session, but not a window reload; recipe save/load remains
-future work. Switching modes alone does not enable live preview.
+in the same extension session if the applied starting point is unchanged.
+After a window reload, only the matching [applied inputs](#reopening-applied-themes)
+are restored. Switching modes alone does not enable live preview.
 
 The panel generates surfaces, UI text, borders, accents, overlays, and
 Info/Warning/Error and Added/Deleted/Modified colors. Six numbered syntax color seeds plus separate
@@ -733,14 +734,11 @@ $env:VSCODE_EXECUTABLE_PATH = 'C:\Program Files\Microsoft VS Code\Code.exe'
 npm run test:syntax -- --ui-colors-only
 ```
 
-Draft controls currently remain in memory for the extension session. Export a
-theme or explicitly apply it to User or Workspace settings before restarting if you want to
-retain the output. Saving and reopening a small-input recipe is future work.
-
 ## Live preview and safety
 
-Except for the legacy-name upgrade below, opening the panel or editing its
-controls does not change theme settings.
+Opening the panel or editing its controls with Live Preview off does not
+change theme settings. The legacy-name upgrade below runs separately on
+extension activation.
 
 When you explicitly enable live preview and accept its confirmation:
 
@@ -781,7 +779,7 @@ settings instead of letting one invalid property block recovery.
   empty window. Apply workspace and Live Preview require a folder/workspace.
   Invalid draft colors or unfinished recovery block applying.
 - Saving ends live preview. Later gallery edits remain local until explicitly
-  applied or previewed again. Neither action saves a reloadable input recipe.
+  applied or previewed again. Both Apply actions record the editable input recipe.
 - Each save replaces Themer-managed color IDs in its own theme scope. Switching
   modes or turning a Personality option off removes obsolete generated keys,
   rather than leaving the previous mode's colors active. Unknown IDs, other
@@ -792,6 +790,35 @@ User saves affect other windows/workspaces in the same profile unless their own
 settings override those values. Workspace saves normally live in the folder's
 `.vscode\settings.json`, or in the `settings` section of a saved `.code-workspace`
 file, and can appear as version-controlled project changes.
+
+### Reopening applied themes
+
+Each successful Apply stores the UI and syntax inputs in extension state,
+separate from the settings that VS Code uses to paint the theme. User inputs
+live in the current profile's extension state; Workspace inputs live in that
+workspace's extension state. There is one saved recipe per scope because the
+two modes share a customization scope. Recipes do not travel with copied or
+synced settings or with an exported theme.
+
+On open, the builder reads the effective `workbench.colorTheme` selection.
+A Workspace selection takes precedence over User, even if the Workspace
+theme is not from Themer Lab. A non-Themer-Lab selection starts from Dark
+defaults; automatic OS theme preferences are not a recipe source. The panel
+restores a recipe only if its mode and regenerated UI/bracket colors, TextMate
+rules, and semantic settings match the settings saved at the selected scope.
+It warns about other VS Code customizations that can make native paint differ
+from the gallery. If the starting point changes while the panel is closed,
+opening it again loads the new starting point rather than the old draft.
+
+Older releases saved only generated settings. Those identify the selected
+mode but do not determine the original controls: for example, a linked Info
+color does not retain its dormant custom input, and rendered syntax colors
+do not preserve Auto modes or manual seed snapshots. The same limitation
+applies when a recipe was lost or no longer reproduces the saved settings.
+The panel reports the difference, uses that mode's builder defaults, and
+leaves settings unchanged.
+
+### Recovery
 
 Unrelated settings are preserved, including settings for other themes.
 Conflicting external edits to owned values stop updates and are
@@ -815,6 +842,9 @@ supports explicit recovery. If recovery storage itself fails, Themer reports
 that it cannot confirm saved recovery and asks you to keep the window open and
 retry restoration; it does not claim the journal was retained.
 Opening/closing a panel does not silently resolve a previously interrupted save.
+Recipe loading waits for explicit recovery. Restore can bring back a matching
+previously applied recipe. Keep retains completed settings, but does not
+reconstruct a recipe from an interrupted operation.
 Malformed or unsupported journal data is retained and reported. Themer still
 refuses activation in that case rather than guessing at a recovery snapshot;
 a diagnostic/manual-repair workflow remains future work.

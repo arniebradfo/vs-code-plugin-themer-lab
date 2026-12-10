@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import * as vscode from "vscode";
 import { evaluatePalette, generatePalette, getDefaultParameters } from "../model/index";
 import { controls, modelDefinitions } from "../model/rules";
@@ -10,6 +11,7 @@ import { parseClientMessage, parseParameters, parseSyntaxParameters, parseThemeM
 import { getSyntaxModel, getDefaultSyntaxParameters, getSyntaxAnchors, resetSyntaxGroup, setSyntaxAuto, setSyntaxPaletteMode } from "../syntax";
 import { generateTheme, managedThemeColorIds, themeColors } from "../theme";
 import { ThemerApi } from "./api";
+import { AppliedThemeBasis, readAppliedDraft, saveAppliedDraft } from "./applied-theme";
 import { createThemeDocument } from "./export";
 import { PreviewAdapter, PreviewSession, previewConfirmation } from "./preview";
 import { SerialQueue } from "./queue";
@@ -23,6 +25,8 @@ function errorMessage(error: unknown): string {
 function escapeAttribute(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
+
+const galleryStatus = "Gallery only. Live preview is off; no theme settings have been changed.";
 
 class ThemerController {
   private readonly queue = new SerialQueue();
@@ -38,7 +42,9 @@ class ThemerController {
   private ready = false;
   private recoveryPending: boolean;
   private previewFaulted = false;
-  private status = "Gallery only. Live preview is off; no theme settings have been changed.";
+  private startingPoint: AppliedThemeBasis = { mode: reference.theme.type };
+  private appliedNotice: string | undefined;
+  private status = galleryStatus;
   private updateTimer: ReturnType<typeof setTimeout> | undefined;
 
   private get reference() { return references[this.parameters.mode]; }
@@ -238,6 +244,7 @@ class ThemerController {
           this.recoveryPending = this.preview.active || this.userApply.active;
           await this.updateThemeNames();
           this.status = `${keepLabel === "Keep User settings" ? "User settings" : "Workspace theme"} kept. Recovery state cleared for that target.`;
+          if (this.drafts.size === 0) this.refreshStartingPoint(this.status);
           this.sendState();
         });
       } else {
@@ -301,14 +308,19 @@ class ThemerController {
       workspaceAvailable: this.workspaceAvailable,
       recoveryPending: this.recoveryPending || this.previewFaulted,
       busy: this.busy,
-      status: this.status
+      status: this.appliedNotice && !this.preview.active && !this.userApply.active
+        ? `${this.status} ${this.appliedNotice}`
+        : this.status
     };
   }
 
   private async handleMessage(message: ClientMessage): Promise<void> {
     switch (message.type) {
       case "ready":
-        this.ready = true;
+        if (!this.ready) {
+          this.ready = true;
+          this.refreshStartingPoint();
+        }
         this.sendState();
         break;
       case "parameters":
@@ -350,6 +362,30 @@ class ThemerController {
         this.sendState();
         break;
     }
+  }
+
+  private refreshStartingPoint(prefix?: string): void {
+    if (!this.ready || this.recoveryPending || this.preview.active || this.userApply.active) return;
+    const { notice, ...basis } = readAppliedDraft(this.context, this.settingsAdapters);
+    if (notice && notice !== this.appliedNotice) this.output.appendLine(notice);
+    this.appliedNotice = notice;
+    if (isDeepStrictEqual(basis, this.startingPoint)) return;
+
+    const baseline = references[basis.mode];
+    const draft = basis.draft ?? {
+      parameters: getDefaultParameters(baseline), syntaxParameters: getDefaultSyntaxParameters(baseline)
+    };
+    this.parameters = draft.parameters;
+    this.syntaxParameters = draft.syntaxParameters;
+    this.drafts.set(basis.mode, draft);
+    this.startingPoint = basis;
+    const scope = basis.target === "workspace" ? "Workspace" : "User";
+    const status = basis.draft
+      ? `Loaded the applied ${scope} ${previewThemeNames[basis.mode]} inputs. Live preview is off.`
+      : basis.target
+        ? `Showing ${basis.mode === "dark" ? "Dark" : "Light"} builder defaults; the active theme is unchanged.`
+        : galleryStatus;
+    this.status = prefix ? `${prefix} ${status}` : status;
   }
 
   private setParameters(parameters: ThemeParameters, syntaxParameters: SyntaxParameters, revision: number): void {
@@ -443,6 +479,7 @@ class ThemerController {
       this.sendState();
       return;
     }
+    const wasRecoveryPending = this.recoveryPending;
     const conflicts: string[] = [];
     try {
       for (const session of selected ? [selected] : [this.userApply, this.preview]) {
@@ -465,6 +502,7 @@ class ThemerController {
         ? "Selected theme settings restored. Another unfinished operation still needs recovery."
         : "Previous theme settings restored. Live preview is off.";
     }
+    if (wasRecoveryPending && this.drafts.size === 0) this.refreshStartingPoint(this.status);
     this.sendState();
   }
 
@@ -502,6 +540,14 @@ class ThemerController {
     }
     this.previewFaulted = false;
     this.recoveryPending = false;
+    const draft = { parameters: this.parameters, syntaxParameters: this.syntaxParameters };
+    try {
+      await saveAppliedDraft(this.context, target, draft);
+    } catch (error) {
+      throw new Error(`Theme saved to ${target} settings, but its editable inputs could not be stored: ${errorMessage(error)}`, { cause: error });
+    }
+    this.startingPoint = { mode: draft.parameters.mode, target, draft };
+    this.appliedNotice = undefined;
     this.status = target === "user"
       ? "Theme saved to User settings for this VS Code profile. Temporary workspace preview settings were restored. Existing workspace overrides, if any, still take precedence. Live preview is off."
       : "Theme saved to Workspace settings. User settings were not changed. Live preview is off.";

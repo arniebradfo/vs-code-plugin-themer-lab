@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Reopen the editable UI and syntax inputs for an applied Themer Lab theme
+  after a window reload, without changing theme settings on open.
+
 ## [0.1.1] - 2026-11-23
 
 - Update the development ZIP writer and matching types, plus the Markdown,

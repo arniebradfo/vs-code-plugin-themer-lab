@@ -68,7 +68,7 @@ jobs:
           npx --no-install tsx (Join-Path 'tools' 'prepare-test-editor.ts') --download --version $env:VSCODE_VERSION 2>&1 |
             Tee-Object -FilePath (Join-Path $env:ACCEPTANCE_LOG_DIR 'editor.log')
           exit $LASTEXITCODE
-      - name: Standard extension host (28 groups, both modes)
+      - name: Standard extension host (29 groups, both modes)
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.editor.outcome == 'success' }}
         run: |
           $log = Join-Path $env:ACCEPTANCE_LOG_DIR 'host.log'
@@ -82,8 +82,8 @@ jobs:
           "Host exit code: $code" | Tee-Object -FilePath $log -Append
           if ($code -ne 0) { exit $code }
           $groups = @(Get-Content -LiteralPath $log | Where-Object { $_ -cmatch '^PASS ' }).Count
-          "Host groups: $groups (expected 28)" | Tee-Object -FilePath $log -Append
-          if ($groups -ne 28) { throw "Expected all 28 standard host groups; found $groups." }
+          "Host groups: $groups (expected 29)" | Tee-Object -FilePath $log -Append
+          if ($groups -ne 29) { throw "Expected all 29 standard host groups; found $groups." }
       - name: Empty-window extension host (4 groups, both modes)
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.editor.outcome == 'success' }}
         run: |

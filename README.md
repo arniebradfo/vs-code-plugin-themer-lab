@@ -132,15 +132,28 @@ already sets its own theme or colors, it can override a User save. Themer Lab
 preserves those settings and warns you. Choose Apply workspace if you want to
 save the new look there.
 
-### What is saved?
+### Reopen an applied theme
 
-Apply saves the generated appearance, including UI and syntax colors. It does
-**not** save a reloadable recipe of the inputs.
+Apply saves the generated UI and syntax settings and, separately, the editable
+inputs. When you open Themer Lab after a reload, it restores the inputs and
+previews for the applied **Themer Lab Dark** or **Themer Lab Light** theme.
+The Workspace theme selection wins when set; otherwise the User selection is
+used. If another theme is selected, the builder starts with its Dark defaults.
+Opening the panel does not change the active theme, write settings, or turn
+on Live Preview.
 
-Dark and Light drafts remain available while the extension session is running,
-even if you close and reopen the panel. **Reloading the window clears those
-editable drafts.** Apply or export before reloading if you want to keep the
-generated appearance. Saved appearance is not loaded back into the controls.
+Unsaved Dark and Light drafts stay in memory while the extension session runs.
+Closing and reopening the panel keeps them if the applied starting point has
+not changed. Only the last Apply at each scope is saved across reloads. The
+editable inputs are local to the VS Code profile or workspace; copying or
+syncing settings alone does not copy them.
+
+Older applies saved colors and rules, not the inputs that generated them.
+If the inputs are missing or no longer match the settings Themer Lab saved,
+the builder explains why, shows defaults for the selected mode, and leaves
+the active theme unchanged. Other VS Code customizations can affect the editor
+without changing the restored inputs; the panel warns when it finds such
+overrides. The builder does not import arbitrary theme settings.
 
 ### Recover an interrupted preview
 
@@ -150,6 +163,9 @@ Unfinished Theme Settings**.
 
 Themer Lab reports conflicting external edits instead of silently overwriting
 them. Avoid editing the same theme settings from another window during preview.
+The builder does not load a recipe from unfinished writes. Keeping an
+interrupted preview preserves the appearance, but does not create missing
+editable inputs.
 
 ## Export your theme
 
