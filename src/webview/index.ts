@@ -25,6 +25,7 @@ import {
   syntaxAdjustmentModes,
   syntaxPaletteModes,
   themeModes,
+  themeSettingsTargets,
   syntaxNumericParameterLimits
 } from "../shared/types";
 import { isRecord, isThemeColor, parseParameters, parseSyntaxParameters, parseThemeMode, requireRecord } from "../shared/validation";
@@ -173,23 +174,25 @@ const markup = `
           ${infoMarkup("baseline-help", "Themer Lab", `<strong id="baseline-name">Connecting to extension…</strong>
             <span id="baseline-version" class="info-paragraph"></span>
             <span id="baseline-limitation" class="info-paragraph">Explicit theme-chain colors only. Registered defaults and runtime-resolved colors are not captured.</span>
-            <span class="info-paragraph">Shape a theme with a few controls. The local gallery updates immediately. Apply saves to User settings for this VS Code profile; Apply workspace in the three-dot menu saves only to this workspace.</span>
+            <span class="info-paragraph">Shape a theme with a few controls. The local gallery updates immediately.</span>
             <span id="live-help" class="info-paragraph">After confirmation, live preview applies theme-scoped UI/syntax/bracket colors and enables workspace bracket colorization. Guide visibility is unchanged.</span>
-            <span id="workspace-help" class="info-paragraph"><strong>Apply saves to User settings.</strong> Temporary workspace preview changes are restored first. Existing workspace overrides are preserved and still take precedence. Apply workspace in the menu keeps the generated settings in this workspace instead. Both save actions also work with Live Preview off. Cancel restores the preview snapshot, including bracket colorization.</span>
+            <span id="workspace-help" class="info-paragraph"><strong>Save User</strong> saves to this profile's User settings and restores temporary workspace changes first. Existing Workspace settings still take precedence. <strong>Save Workspace</strong> saves to this workspace only. Both work with Live Preview off. Cancel restores the preview snapshot, including bracket colorization.</span>
             <span id="live-state" class="info-paragraph">Workspace preview is off.</span>
-            <span class="info-paragraph">Export saves a separate theme file. Find it in the three-dot menu. Pending valid edits are sent before any command.</span>`)}
+            <span class="info-paragraph">Export saves a separate theme file. Expert opens the fidelity diagnostics. Pending valid edits are sent before saving, exporting, or changing the preview.</span>`)}
+          <button id="export-button" class="button secondary compact" type="button" disabled>Export theme…</button>
         </div>
         <div class="header-toolbar" role="group" aria-label="Theme actions">
           ${switchMarkup("live-preview", "Live Preview", "live-help", { disabled: true })}
-          <span class="toolbar-divider" aria-hidden="true"></span>
-          <button id="workspace-menu-button" class="icon-button overflow-button" type="button"
-            popovertarget="workspace-menu" aria-label="More theme actions" aria-expanded="false" disabled>${iconMarkup("ellipsis")}</button>
-          <div id="workspace-menu" class="action-menu" popover role="group" aria-label="More theme actions">
-            <button id="apply-workspace-button" class="button secondary" type="button" aria-describedby="workspace-help" autofocus disabled>Apply workspace</button>
-            <button id="export-button" class="button secondary" type="button" disabled>Export theme…</button>
+          <div class="toolbar-save-actions">
+            <button id="workspace-menu-button" class="icon-button overflow-button" type="button"
+              popovertarget="workspace-menu" aria-label="More theme actions" aria-expanded="false" disabled>${iconMarkup("ellipsis")}</button>
+            <div id="workspace-menu" class="action-menu" popover role="group" aria-label="More theme actions">
+              <button id="expert-button" type="button" aria-controls="evaluation-panel" aria-expanded="false" autofocus>Expert</button>
+            </div>
+            <button id="cancel-button" class="button secondary compact" type="button" aria-describedby="workspace-help" disabled>Cancel</button>
+            <button id="apply-workspace-button" class="button secondary compact" type="button" aria-describedby="workspace-help" disabled>Save Workspace</button>
+            <button id="apply-button" class="button primary compact" type="button" aria-describedby="workspace-help" disabled>Save User</button>
           </div>
-          <button id="cancel-button" class="button secondary compact" type="button" aria-describedby="workspace-help" disabled>Cancel</button>
-          <button id="apply-button" class="button primary compact" type="button" aria-label="Apply to User settings" aria-describedby="workspace-help" disabled>Apply</button>
         </div>
       </div>
       <div class="status-strip" role="status" aria-live="polite" aria-atomic="true">
@@ -211,7 +214,7 @@ const markup = `
               <fieldset id="theme-mode-controls" class="mode-control" disabled>
                 <legend class="sr-only">Theme mode</legend>
                 ${segmentedMarkup("theme-mode", "Theme mode", [{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }], "theme-mode-help")}
-                ${infoMarkup("theme-mode-help", "theme mode", "Light and Dark use independent native 2026 baselines. Unsaved drafts stay in this session. Apply saves the inputs for the selected mode so they can be reopened later. Reset affects only the current mode.")}
+                ${infoMarkup("theme-mode-help", "theme mode", "Light and Dark use independent native 2026 baselines. Unsaved drafts stay in this session. Saving keeps the inputs for the selected mode so they can be reopened later. Reset affects only the current mode.")}
               </fieldset>
               <button id="reset-button" class="button secondary compact" type="button" aria-describedby="ui-controls-help" disabled>Reset all</button>
             </div>
@@ -416,8 +419,8 @@ console.<span class="syntax-function">log</span>(palette);</code></pre>
 
         <section id="evaluation-panel" class="panel evaluation-panel" aria-labelledby="evaluation-title" hidden>
           <div class="section-heading">
-            <div><h2 id="evaluation-title">Baseline fidelity</h2><p id="evaluation-description" class="help">Evaluation is unavailable until a palette is ready.</p></div>
-            <span class="badge">Development only</span>
+            <div><h2 id="evaluation-title" tabindex="-1">Baseline fidelity</h2><p id="evaluation-description" class="help">Evaluation is unavailable until a palette is ready.</p></div>
+            <span class="badge">Expert</span>
           </div>
           <dl class="metrics">
             <div><dt>Mean RGB error</dt><dd id="metric-mean">—</dd></div>
@@ -471,7 +474,10 @@ function mount(root: HTMLElement): void {
     return element as T;
   };
   const api = acquireVsCodeApi();
-  get("evaluation-panel").hidden = root.dataset.developmentPreview !== "true";
+  const evaluationPanel = get("evaluation-panel");
+  const expertButton = get<HTMLButtonElement>("expert-button");
+  evaluationPanel.hidden = root.dataset.developmentPreview !== "true";
+  expertButton.setAttribute("aria-expanded", String(!evaluationPanel.hidden));
   const modeFieldset = get<HTMLFieldSetElement>("theme-mode-controls");
   const anchorFieldset = get<HTMLFieldSetElement>("anchor-controls");
   const severityFieldset = get<HTMLFieldSetElement>("severity-controls");
@@ -863,6 +869,18 @@ function mount(root: HTMLElement): void {
   get("apply-workspace-button").addEventListener("click", () => command({ type: "applyWorkspace" }, "Saving the theme to Workspace settings…"));
   get("cancel-button").addEventListener("click", () => command({ type: "cancel" }, "Restoring the saved workspace snapshot…"));
   get("export-button").addEventListener("click", () => command({ type: "export" }, "Waiting for the theme export destination…"));
+  expertButton.addEventListener("click", () => {
+    evaluationPanel.hidden = !evaluationPanel.hidden;
+    expertButton.setAttribute("aria-expanded", String(!evaluationPanel.hidden));
+    if (evaluationPanel.hidden) {
+      get("contrast-checks").replaceChildren();
+      get("color-roles").replaceChildren();
+      get("workspace-menu-button").focus();
+    } else {
+      renderPalette();
+      get("evaluation-title").focus();
+    }
+  });
   get("all-samples-button").addEventListener("click", () => command({ type: "openSample" }, "Opening the syntax sample picker..."));
   for (const button of root.querySelectorAll<HTMLButtonElement>("[data-sample]")) {
     button.addEventListener("click", () => {
@@ -1046,8 +1064,14 @@ function mount(root: HTMLElement): void {
     get<HTMLButtonElement>("reset-button").disabled = locked;
     get<HTMLButtonElement>("reset-syntax-button").disabled = locked;
     get<HTMLButtonElement>("cancel-button").disabled = locked || (!state?.livePreview && !state?.recoveryPending);
-    get<HTMLButtonElement>("apply-button").disabled = locked || state?.recoveryPending === true || invalid;
-    get<HTMLButtonElement>("apply-workspace-button").disabled = locked || state?.recoveryPending === true || !state?.workspaceAvailable || invalid;
+    const primarySaveTarget = state?.primarySaveTarget ?? "user";
+    for (const target of themeSettingsTargets) {
+      const workspace = target === "workspace";
+      const button = get<HTMLButtonElement>(workspace ? "apply-workspace-button" : "apply-button");
+      button.disabled = locked || state?.recoveryPending === true || invalid || (workspace && !state?.workspaceAvailable);
+      button.classList.toggle("primary", target === primarySaveTarget);
+      button.classList.toggle("secondary", target !== primarySaveTarget);
+    }
     get<HTMLButtonElement>("export-button").disabled = locked || invalid;
     get<HTMLButtonElement>("workspace-menu-button").disabled = locked;
     for (const button of root.querySelectorAll<HTMLButtonElement>("[data-sample], #all-samples-button")) {
@@ -1065,7 +1089,7 @@ function mount(root: HTMLElement): void {
     get("busy-indicator").hidden = !state?.busy;
     const localStatus = pendingParameters ? " Local draft updated; sending changes…" :
       localRevision > acknowledgedRevision ? " Waiting for the extension to acknowledge the local draft…" : "";
-    const validationStatus = invalidAnchors.size > 0 ? " Finish the highlighted hex color before applying or exporting." : "";
+    const validationStatus = invalidAnchors.size > 0 ? " Finish the highlighted hex color before saving or exporting." : "";
     const hostStatus = state?.status || "Waiting for fitted defaults from the extension…";
     status.textContent = `${hostStatus}${commandNotice ? ` ${commandNotice}` : ""}${localStatus}${validationStatus}`;
     errorMessage.textContent = [hostError, generationError].filter(Boolean).join(" ");
@@ -1120,7 +1144,7 @@ function mount(root: HTMLElement): void {
     get("syntax-contrast-count").textContent = `${syntaxWarnings} contrast ${syntaxWarnings === 1 ? "advisory" : "advisories"}`;
     get("syntax-gamut-note").textContent = "Each shade has its own sRGB chroma limit, never a shared ceiling. Lightness is resolved first; very pale or dark shades have less room for color. Neutral never receives a chroma boost; true grays stay gray. Only Auto Hue deliberately rotates the palette; per-shade hue variations remain within 15 degrees of their seed.";
     get("syntax-contrast-summary").textContent = `${syntaxWarnings} of ${state.syntax.contrast.length} representative syntax colors below 4.5:1 against the editor background. Variants and every language are not covered by these advisory checks.`;
-    if (get("evaluation-panel").hidden) return;
+    if (evaluationPanel.hidden) return;
     const { evaluation, palette } = state;
     get("metric-mean").textContent = numberText(evaluation.meanError);
     get("metric-p95").textContent = numberText(evaluation.p95Error);
@@ -1190,8 +1214,10 @@ function mount(root: HTMLElement): void {
     }
     const parameters = parseParameters(incoming.parameters);
     const syntaxParameters = parseSyntaxParameters(incoming.syntax?.parameters);
-    if (typeof incoming.workspaceAvailable !== "boolean" || typeof incoming.recoveryPending !== "boolean") {
-      throw new Error("The extension sent invalid settings availability or recovery state.");
+    if (typeof incoming.workspaceAvailable !== "boolean" || typeof incoming.recoveryPending !== "boolean" ||
+        !themeSettingsTargets.includes(incoming.primarySaveTarget) ||
+        (!incoming.workspaceAvailable && incoming.primarySaveTarget === "workspace")) {
+      throw new Error("The extension sent invalid settings availability, save target, or recovery state.");
     }
     const receivedDrafts = new Map<ThemeMode, ThemeDraft>();
     for (const [key, value] of Object.entries(requireRecord(incoming.drafts, "Theme drafts"))) {
@@ -1218,6 +1244,7 @@ function mount(root: HTMLElement): void {
       // Acknowledgements may describe an older draft, but host-owned operation flags still matter.
       state = {
         ...state, livePreview: incoming.livePreview, workspaceAvailable: incoming.workspaceAvailable,
+        primarySaveTarget: incoming.primarySaveTarget,
         recoveryPending: incoming.recoveryPending, busy: incoming.busy, status: incoming.status
       };
     } else {

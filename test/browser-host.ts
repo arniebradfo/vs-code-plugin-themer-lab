@@ -53,6 +53,7 @@ function state(): AppState {
     model: { controlCount: fit.controlCount, fixedRuleCount: fit.fixedRuleCount, exceptionCount: palette.coverage.preserved },
     livePreview,
     workspaceAvailable: true,
+    primarySaveTarget: "user",
     recoveryPending: false,
     busy: false,
     status: "Browser harness only. No VS Code settings are changed."

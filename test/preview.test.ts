@@ -115,7 +115,7 @@ test("live preview confirmation stays concise and states scope, restore and save
   assert.ok(previewConfirmation.length <= 160, `${previewConfirmation.length} characters`);
   assert.match(previewConfirmation, /workspace.*theme.*bracket/);
   assert.match(previewConfirmation, /Cancel or close Themer Lab to restore/);
-  assert.match(previewConfirmation, /Apply saves to User settings/);
+  assert.match(previewConfirmation, /Save User or Save Workspace/);
 });
 
 function generated(mode: ThemeMode, changes: Partial<ThemeParameters> = {}) {

@@ -235,6 +235,7 @@ export interface AppState {
   model: { controlCount: number; fixedRuleCount: number; exceptionCount: number };
   livePreview: boolean;
   workspaceAvailable: boolean;
+  primarySaveTarget: ThemeSettingsTarget;
   recoveryPending: boolean;
   busy: boolean;
   status: string;

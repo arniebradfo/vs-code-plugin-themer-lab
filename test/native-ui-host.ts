@@ -111,6 +111,74 @@ export async function run(): Promise<void> {
   };
   let debugSession: vscode.DebugSession | undefined;
   const renderer = await NativeRenderer.connect(Number(process.env.THEMER_SYNTAX_DEBUG_PORT));
+  const checkToolbar = async () => {
+    await vscode.commands.executeCommand("themer.open");
+    await waitFor(testing.ready, "toolbar webview handshake");
+    const activeMode = () => api.getState().parameters.mode;
+    const initial = await renderer.webviewIcons(320, activeMode());
+    assert.deepEqual(initial.errors, []);
+    assert.equal(initial.controls.primarySaveTarget, "user");
+    assert.equal(initial.controls.workspaceApplyDisabled, false);
+
+    await renderer.webviewControl({ id: "workspace-menu-button", event: "keyboardClick" });
+    const more = await renderer.webviewIcons(320, activeMode());
+    assert.deepEqual(more.errors, []);
+    assert.equal(more.controls.expertFocusVisible, true, "Expert must receive visible focus in the overflow.");
+    await renderer.webviewControl({ id: "expert-button", event: "click" });
+    const expert = await renderer.webviewIcons(320, activeMode());
+    assert.equal(expert.controls.evaluationHidden, false);
+    assert.ok(expert.controls.evaluationRows > 0, "Expert must open the existing fidelity diagnostics.");
+    await renderer.webviewControl({ id: "workspace-menu-button", event: "click" });
+    await renderer.webviewControl({ id: "expert-button", event: "click" });
+    const standard = await renderer.webviewIcons(320, activeMode());
+    assert.equal(standard.controls.evaluationHidden, true);
+    assert.equal(standard.controls.evaluationRows, 0);
+
+    const beforePreview = readThemeSettings("workspaceValue");
+    await testing.startPreview();
+    assert.equal((await renderer.webviewIcons(800, activeMode())).controls.primarySaveTarget, "user",
+      "A temporary Workspace preview must not make Workspace primary.");
+    await renderer.webviewControl({ id: "cancel-button", event: "click" });
+    await waitFor(() => !api.getState().livePreview && !api.getState().busy, "toolbar Cancel");
+    assert.deepEqual(readThemeSettings("workspaceValue"), beforePreview);
+
+    for (const mode of themeModes) {
+      const workspaceMode = mode === "dark" ? "light" : "dark";
+      const controls = await renderer.webviewIcons(800, mode);
+      assert.equal(controls.controls.applyDisabled, false);
+      assert.equal(controls.controls.workspaceApplyDisabled, false);
+      const workspaceBefore = readThemeSettings("workspaceValue");
+      const draft = api.getState();
+      assert.equal(draft.livePreview, false);
+      await renderer.webviewControl({ id: "apply-button", event: "click" });
+      await waitFor(() => workbench.inspect("colorTheme")?.globalValue === previewThemeNames[mode] &&
+        !api.getState().busy && api.getState().status.startsWith("Theme saved to User"), `${mode} Save User`);
+      assert.deepEqual(readThemeSettings("workspaceValue"), workspaceBefore);
+      const user = readThemeSettings("globalValue");
+      const userColors = requireRecord(requireRecord(user.colors, "Saved User colors")[previewScope], "Saved User scope");
+      assert.deepEqual(Object.fromEntries(Object.entries(userColors).filter(([id]) => managedThemeColorIds.has(id))),
+        themeColors(draft.palette, draft.syntax.palette, draft.syntax.brackets));
+      assert.deepEqual(requireRecord(requireRecord(user.tokens, "Saved User tokens")[previewScope], "Saved User token scope").textMateRules,
+        draft.syntax.palette.tokenColors);
+
+      await renderer.webviewIcons(800, workspaceMode);
+      await renderer.webviewControl({ id: "apply-workspace-button", event: "click" });
+      await waitFor(() => workbench.inspect("colorTheme")?.workspaceValue === previewThemeNames[workspaceMode] &&
+        !api.getState().busy && api.getState().status.startsWith("Theme saved to Workspace"), `${workspaceMode} Save Workspace`);
+      const saved = await renderer.webviewIcons(800, workspaceMode);
+      assert.deepEqual(saved.errors, []);
+      assert.equal(saved.controls.primarySaveTarget, "workspace");
+      assert.equal(vscode.workspace.getConfiguration("workbench").get("colorTheme"), previewThemeNames[workspaceMode]);
+      assert.deepEqual(readThemeSettings("globalValue"), user);
+      assert.equal(api.getState().livePreview, false);
+      console.log(`PASS ${mode}: Save User and Save Workspace use their named scopes, and Workspace is primary while its theme wins.`);
+    }
+
+    await workbench.update("colorTheme", undefined, vscode.ConfigurationTarget.Workspace);
+    assert.equal((await renderer.webviewIcons(800, activeMode())).controls.primarySaveTarget, "user",
+      "Removing a Workspace theme must restore User emphasis without reopening the builder.");
+    console.log("PASS toolbar order at 320px, Expert-only overflow with visible focus, visible Export, and temporary preview/Cancel.");
+  };
   const focusInput = vscode.window.createInputBox();
   const decorationEvents = new vscode.EventEmitter<vscode.Uri>();
   let resourceDecoration: vscode.FileDecoration | undefined;
@@ -135,6 +203,10 @@ export async function run(): Promise<void> {
     }
   };
   try {
+    if (process.env.THEMER_TOOLBAR_ONLY === "1") {
+      await checkToolbar();
+      return;
+    }
     await workbench.update("editor.decorations.colors", true, vscode.ConfigurationTarget.Workspace);
     await workbench.update("editor.decorations.badges", true, vscode.ConfigurationTarget.Workspace);
     await problems.update("decorations.enabled", true, vscode.ConfigurationTarget.Workspace);
@@ -494,7 +566,6 @@ export async function run(): Promise<void> {
     }
     for (const mode of themeModes) {
       await renderer.webviewIcons(800, mode);
-      await renderer.webviewControl({ id: "workspace-menu-button", event: "click" });
       await renderer.webviewControl({ id: "reset-button", event: "click" });
       const defaults = getDefaultParameters(references[mode]);
       await waitFor(() => !api.getState().parameters.accentActiveItems && api.getState().parameters.foreground === defaults.foreground,
@@ -530,7 +601,6 @@ export async function run(): Promise<void> {
       }
       await workbench.update("experimental.modernUI", previousModern, vscode.ConfigurationTarget.Global);
       await testing.restorePreview();
-      await renderer.webviewControl({ id: "workspace-menu-button", event: "click" });
       await renderer.webviewControl({ id: "reset-button", event: "click" });
       await waitFor(() => api.getState().parameters.foreground === defaults.foreground, `${mode} restore normal primary foreground`);
       console.log(`PASS ${mode}: the actual Accent active items switch changes gallery and native classic/Modern text at default and endpoint foregrounds; switching off restores the original color.`);
@@ -642,31 +712,7 @@ export async function run(): Promise<void> {
       assert.deepEqual(readThemeSettings("globalValue"), userBefore);
       console.log(`PASS ${mode}: sample-button success and picker cancellation clear command notices without settings writes; hidden evaluation lists stay unrendered.`);
     }
-    for (const mode of themeModes) {
-      const controls = await renderer.webviewIcons(800, mode);
-      assert.equal(controls.controls.applyDisabled, false);
-      assert.equal(controls.controls.workspaceApplyDisabled, false);
-      const workspaceBefore = readThemeSettings("workspaceValue");
-      const draft = api.getState();
-      assert.equal(draft.livePreview, false);
-      await renderer.webviewControl({ id: "apply-button", event: "click" });
-      await waitFor(() => workbench.inspect("colorTheme")?.globalValue === previewThemeNames[mode] &&
-        !api.getState().busy && api.getState().status.startsWith("Theme saved to User"), `${mode} real User Apply`);
-      assert.deepEqual(readThemeSettings("workspaceValue"), workspaceBefore);
-      const user = readThemeSettings("globalValue");
-      const userColors = requireRecord(requireRecord(user.colors, "Applied User colors")[previewScope], "Applied User scope");
-      assert.deepEqual(Object.fromEntries(Object.entries(userColors).filter(([id]) => managedThemeColorIds.has(id))),
-        themeColors(draft.palette, draft.syntax.palette, draft.syntax.brackets));
-      assert.deepEqual(requireRecord(requireRecord(user.tokens, "Applied User tokens")[previewScope], "Applied User token scope").textMateRules,
-        draft.syntax.palette.tokenColors);
-      await renderer.webviewControl({ id: "workspace-menu-button", event: "click" });
-      await renderer.webviewControl({ id: "apply-workspace-button", event: "click" });
-      await waitFor(() => workbench.inspect("colorTheme")?.workspaceValue === previewThemeNames[mode] &&
-        !api.getState().busy && api.getState().status.startsWith("Theme saved to Workspace"), `${mode} real Workspace Apply`);
-      assert.deepEqual(readThemeSettings("globalValue"), user);
-      assert.equal(api.getState().livePreview, false);
-      console.log(`PASS ${mode}: actual Apply button saves to User settings; overflow Apply workspace saves only to Workspace settings with preview off.`);
-    }
+    await checkToolbar();
   } finally {
     completions.dispose();
     diagnostics.dispose();

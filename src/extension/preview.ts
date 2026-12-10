@@ -8,7 +8,7 @@ export const legacyPairedPreviewScope = `${legacyPreviewScope}[${legacyPreviewTh
 export const previewScope = `[${previewThemeName}][${previewThemeNames.light}]`;
 export const previewJournalKey = "themer.previewJournal.v1";
 export const userApplyJournalKey = "themer.userApplyJournal.v1";
-export const previewConfirmation = "Preview changes this workspace's theme and enables bracket colors. Cancel or close Themer Lab to restore. Apply saves to User settings.";
+export const previewConfirmation = "Preview changes this workspace's theme and enables bracket colors. Cancel or close Themer Lab to restore, or use Save User or Save Workspace to save.";
 
 type ScopedColors = Record<string, string | null>;
 export type ColorCustomizations = Record<string, unknown>;
@@ -228,6 +228,10 @@ export class PreviewSession {
 
   get active(): boolean {
     return this.journal !== undefined;
+  }
+
+  get previousTheme(): string | null | undefined {
+    return this.journal?.previousTheme;
   }
 
   get recoveryToken(): symbol | undefined {

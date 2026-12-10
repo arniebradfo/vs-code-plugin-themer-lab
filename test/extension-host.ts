@@ -86,6 +86,7 @@ export async function run(): Promise<void> {
     if (process.env.THEMER_EMPTY_WINDOW === "1") {
       assert.equal(vscode.workspace.workspaceFolders, undefined);
       assert.equal(api.getState().workspaceAvailable, false);
+      assert.equal(api.getState().primarySaveTarget, "user");
       await assert.rejects(testing.startPreview(), /Open a folder or workspace/);
       await assert.rejects(testing.applyTheme("workspace"), /Open a folder or workspace/);
       const beforeWorkspace = readSettings("workspaceValue");
@@ -190,6 +191,7 @@ export async function run(): Promise<void> {
     console.log("PASS separate Dark/Light UI and syntax drafts, Light-only reset, and draft-only mode changes without settings writes");
 
     await testing.startPreview();
+    assert.equal(api.getState().primarySaveTarget, "user");
     assert.equal(vscode.workspace.getConfiguration("workbench").inspect("colorTheme")?.workspaceValue, previewThemeName);
     const colors = requireRecord(vscode.workspace.getConfiguration("workbench").inspect("colorCustomizations")?.workspaceValue, "Preview colors");
     const scoped = requireRecord(colors[previewScope], "Theme-scoped preview colors");
@@ -619,7 +621,9 @@ export async function run(): Promise<void> {
       brackets: false
     };
     await writeSettings(workspaceOverrides, vscode.ConfigurationTarget.Workspace);
+    assert.equal(api.getState().primarySaveTarget, "workspace");
     await testing.startPreview();
+    assert.equal(api.getState().primarySaveTarget, "workspace");
     await testing.setParameters({ ...api.getState().parameters, accent: "#c08030" });
     const promoted = api.getState();
     await testing.applyTheme();
