@@ -211,7 +211,7 @@ const markup = `
               <fieldset id="theme-mode-controls" class="mode-control" disabled>
                 <legend class="sr-only">Theme mode</legend>
                 ${segmentedMarkup("theme-mode", "Theme mode", [{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }], "theme-mode-help")}
-                ${infoMarkup("theme-mode-help", "theme mode", "Light and Dark use independent native 2026 baselines. Each mode remembers its own valid UI and syntax draft until the window reloads. Reset affects only the current mode.")}
+                ${infoMarkup("theme-mode-help", "theme mode", "Light and Dark use independent native 2026 baselines. Unsaved drafts stay in this session. Apply saves the inputs for the selected mode so they can be reopened later. Reset affects only the current mode.")}
               </fieldset>
               <button id="reset-button" class="button secondary compact" type="button" aria-describedby="ui-controls-help" disabled>Reset all</button>
             </div>

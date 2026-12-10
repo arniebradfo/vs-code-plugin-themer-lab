@@ -126,7 +126,10 @@ temporary workspaces, then remove them after the test processes exit.
 
 - Standard extension-host checks cover activation, the actual webview handshake,
   export shape, live updates, cancellation, both Apply targets, workspace
-  precedence, unrelated settings, and explicit persistence.
+  precedence, and unrelated settings. They also restart VS Code with the same
+  isolated profile and workspace to check applied UI/syntax inputs, previews,
+  and that opening does not write settings. Run just this persistence check
+  with `npm run test:extension -- --applied-reload-only`.
 - Empty-window checks cover User Apply without a workspace and reject
   workspace-only actions.
 - Focused UI checks cover native workbench paint and webview controls without
@@ -239,9 +242,10 @@ code --install-extension ".\artifacts\themer-lab-0.1.0.vsix" --force
 ```
 
 Then run **Developer: Reload Window** and **Themer Lab: Open Theme Builder**.
-Save work and restore or keep any active preview before reloading. Editable
-drafts remain in memory only. Use Install from VSIX if the CLI targets a
-different profile. F5 remains the isolated alternative.
+Save work and restore or keep any active preview before reloading. Unsaved
+drafts remain in memory; Apply saves the inputs for the selected scope. Use
+Install from VSIX if the CLI targets a different profile. F5 remains the
+isolated alternative.
 
 The root [README](../../README.md) supplies the extension's detail-page content.
 Keep it focused on user features and instructions. README links are rewritten
