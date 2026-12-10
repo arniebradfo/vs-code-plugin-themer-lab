@@ -12,7 +12,7 @@ For setup, commands, testing, capture, and packaging, start with the
 - [Real syntax samples and palette controls](#real-syntax-samples)
 - [Syntax generation and native fidelity](#syntax-generation-and-the-native-fidelity-test)
 - [Workbench and webview inspection](#inspecting-workbench-and-webview-css)
-- [Live preview, Apply, and recovery](#live-preview-and-safety)
+- [Live preview, saving, and recovery](#live-preview-and-safety)
 - [Older theme-name migration](#upgrading-older-theme-names)
 - [Export format](#export)
 
@@ -76,10 +76,10 @@ four, two, or one. Color fields fit down to 130px: three-column color rows start
 at 430px of card content width. Info source choices stack inside a narrow color
 column. Container widths determine the column counts.
 
-1. **Themer Lab header:** title/help on the left; Live Preview, the three-dot
-   overflow menu, Cancel, and Apply on the right. Apply saves to User settings;
-   the menu includes Apply workspace and Export theme. On narrow panels the complete
-   action group moves below the title. Busy status and errors remain visible.
+1. **Themer Lab header:** title/help and Export theme on the left; Live Preview
+   and the ordered actions **…**, **Cancel**, **Save Workspace**, **Save User**
+   on the right. The overflow contains only **Expert**. On narrow panels the
+   actions move below the title. Busy status and errors remain visible.
 2. **UI controls:** theme mode, Anchor colors, and Model shape. **Advanced**
    reveals Severity colors and Change colors. **Personality** reveals four
    optional finishing touches, each ordered switch, option name, help.
@@ -116,12 +116,13 @@ Hover or focus a button to read its tooltip. Click or tap to keep it open;
 click again, click outside, or press Escape to dismiss it. Tooltips use the
 current VS Code theme and stay inside the viewport.
 
-The **Baseline fidelity** card is development-only. `npm run preview:browser`
-shows the report in the HTML harness; the installed extension hides it.
+The **Baseline fidelity** card is hidden by default. Choose **Expert** from
+the overflow to show or hide it. `npm run preview:browser` starts with the
+report visible.
 Syntax contrast advisories and native color coverage remain available under
 **Syntax details**. The panel layout does not alter syntax generation, Auto
 handoffs, resets, or workspace persistence.
-The installed panel does not build the hidden development-only evaluation
+The installed panel does not build the hidden evaluation
 lists while editing. Syntax models are fitted lazily for the selected mode and
 reused; activation can check recovery journals without fitting either model.
 
@@ -428,8 +429,8 @@ individual token colors.
 3. Open a TypeScript/JSON/Python sample, or use **All languages...**.
 4. Enable **Live workspace preview** and accept the confirmation. Valid changes
    now recolor the real editor, including grammar and semantic highlighting.
-5. Use **Cancel** to undo the preview, **Apply** to save to User settings,
-   **Apply workspace** in the overflow menu to save only to this workspace, or
+5. Use **Cancel** to undo the preview, **Save User** to save to User settings,
+   **Save Workspace** to save only to this workspace, or
    **Export theme** to save a separate generated theme file.
 
 The six movable color seeds are numbered because their chosen hues can change.
@@ -491,9 +492,9 @@ contrast and chroma; readability takes priority. This highlights unexpected
 brackets, not every possible missing bracket or syntax error.
 
 Live preview enables workspace `editor.bracketPairColorization.enabled`.
-Cancel/panel close restores its previous value or absence. **Apply** saves enabled
+Cancel/panel close restores its previous value or absence. **Save User** saves enabled
 bracket colorization to User settings after restoring the workspace preview;
-**Apply workspace** keeps it enabled in workspace settings. Existing workspace
+**Save Workspace** keeps it enabled in workspace settings. Existing workspace
 and language-specific overrides may still take precedence.
 Export includes all 19 bracket/guide colors in the theme's `colors` section,
 but theme files cannot enable editor behavior settings. Current-pair matching
@@ -610,7 +611,7 @@ accent, and muted contrast. Only unexpected brackets use the Error hue.
 The editor background supplies the muted-text context and advisory contrast
 checks, not a hidden hue source. Low-contrast syntax edits show warnings without silently changing
 the selected colors. Invalid hex edits must be completed, escaped, or reset
-before Apply/Export; edits in the other palette do not discard them.
+before saving or exporting; edits in the other palette do not discard them.
 
 ## Syntax generation and the native fidelity test
 
@@ -763,23 +764,26 @@ Newly acquired color IDs are checked against that snapshot before writing.
 Cancel preserves even malformed external color values and restores other owned
 settings instead of letting one invalid property block recovery.
 
-### Apply targets
+### Save targets
 
-- **Apply** is the default save action. It writes the generated theme selection,
+- **Save User** writes the generated theme selection,
   theme-scoped UI/bracket colors, TextMate rules, semantic rules and enabled
   bracket colorization to **User settings** in the current VS Code profile.
   If workspace live preview is active, its temporary changes are restored first.
   Deliberate workspace overrides remain intact and may still take precedence;
   Themer Lab reports this instead of deleting them.
-- **Apply workspace** is in the three-dot menu. It writes the same generated
+- **Save Workspace** writes the same generated
   settings only to **Workspace settings**, leaving User settings unchanged.
   An active preview is kept; with preview off, Themer saves the current draft
   directly.
-- Both save actions work with Live Preview off. User Apply also works in an
-  empty window. Apply workspace and Live Preview require a folder/workspace.
-  Invalid draft colors or unfinished recovery block applying.
+- Save User is styled as primary unless `workbench.colorTheme` is set in
+  Workspace settings. While previewing, the toolbar uses the pre-preview
+  snapshot so temporary writes do not change the primary action.
+- Both save actions work with Live Preview off. Save User also works in an
+  empty window. Save Workspace and Live Preview require a folder/workspace.
+  Invalid draft colors or unfinished recovery block saving.
 - Saving ends live preview. Later gallery edits remain local until explicitly
-  applied or previewed again. Both Apply actions record the editable input recipe.
+  saved or previewed again. Both actions record the editable input recipe.
 - Each save replaces Themer-managed color IDs in its own theme scope. Switching
   modes or turning a Personality option off removes obsolete generated keys,
   rather than leaving the previous mode's colors active. Unknown IDs, other
@@ -793,7 +797,7 @@ file, and can appear as version-controlled project changes.
 
 ### Reopening applied themes
 
-Each successful Apply stores the UI and syntax inputs in extension state,
+Each successful save stores the UI and syntax inputs in extension state,
 separate from the settings that VS Code uses to paint the theme. User inputs
 live in the current profile's extension state; Workspace inputs live in that
 workspace's extension state. There is one saved recipe per scope because the
@@ -866,13 +870,13 @@ the operation can be retried without losing the previous values.
 
 Live preview requires an open folder/workspace. It changes workspace settings
 on disk; it is not an in-memory-only theme API. Outside the legacy-name upgrade,
-Preview and Apply workspace do not write User settings; the main Apply action explicitly does. An empty settings
-file or directory created by VS Code may remain after
+Live Preview and Save Workspace do not write User settings; Save User explicitly
+does. An empty settings file or directory created by VS Code may remain after
 restoring the values.
 
 ## Export
 
-Use **Export theme** to save a standalone color-theme JSON file. The export
+Use **Export theme** beside the title to save a standalone color-theme JSON file. The export
 includes generated workbench/severity colors, the additional editor severity
 and change tokens, Added/Deleted/Modified colors, independent code text, and
 generated TextMate/semantic syntax colors, and the bracket/guide palette.

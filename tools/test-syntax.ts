@@ -31,13 +31,14 @@ async function main(): Promise<void> {
       mode: { type: "string", default: "dark" },
       "capture-only": { type: "boolean", default: false },
       "brackets-only": { type: "boolean", default: false },
-      "ui-colors-only": { type: "boolean", default: false }
+      "ui-colors-only": { type: "boolean", default: false },
+      "toolbar-only": { type: "boolean", default: false }
     }
   });
   const mode = parseThemeMode(values.mode);
   const reference = references[mode];
-  if ([values["capture-only"], values["brackets-only"], values["ui-colors-only"]].filter(Boolean).length > 1) {
-    throw new Error("Choose only one focused native capture, bracket, or UI color test.");
+  if ([values["capture-only"], values["brackets-only"], values["ui-colors-only"], values["toolbar-only"]].filter(Boolean).length > 1) {
+    throw new Error("Choose only one focused native capture, bracket, UI color, or toolbar test.");
   }
   if (!values.tolerance?.trim()) {
     throw new Error("--tolerance requires a finite nonnegative number.");
@@ -52,7 +53,7 @@ async function main(): Promise<void> {
   const tests = path.join(root, "dist", "native-syntax.test.cjs");
   await build({
     absWorkingDir: root,
-    entryPoints: [values["ui-colors-only"] ? "test/native-ui-host.ts" : "test/native-syntax-host.ts"],
+    entryPoints: [values["ui-colors-only"] || values["toolbar-only"] ? "test/native-ui-host.ts" : "test/native-syntax-host.ts"],
     outfile: tests,
     bundle: true,
     platform: "node",
@@ -120,6 +121,7 @@ async function main(): Promise<void> {
         THEMER_SYNTAX_TOLERANCE: String(tolerance),
         THEMER_SYNTAX_CAPTURE_ONLY: values["capture-only"] ? "1" : "0",
         THEMER_SYNTAX_BRACKETS_ONLY: values["brackets-only"] ? "1" : "0",
+        THEMER_TOOLBAR_ONLY: values["toolbar-only"] ? "1" : "0",
         THEMER_SYNTAX_REPORT_ROOT: path.join(root, "reports")
       },
       launchArgs: [

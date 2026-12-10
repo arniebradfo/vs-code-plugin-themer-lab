@@ -76,7 +76,7 @@ normal user settings or this repository as the preview workspace.
 - [Syntax seeds, brackets, and automatic handoffs](reference.md#real-syntax-samples)
 - [Syntax fitting and native evidence](reference.md#syntax-generation-and-the-native-fidelity-test)
 - [Workbench and webview CSS inspection](reference.md#inspecting-workbench-and-webview-css)
-- [Preview ownership, Apply, and recovery](reference.md#live-preview-and-safety)
+- [Preview ownership, saving, and recovery](reference.md#live-preview-and-safety)
 - [Legacy theme-name migration](reference.md#upgrading-older-theme-names)
 - [Scope, milestones, and review gates](../../PLAN.md)
 - [Implementation checkpoints](../../reports/implementation-status.md)
@@ -117,6 +117,7 @@ npm run build
 $env:VSCODE_EXECUTABLE_PATH = 'C:\Program Files\Microsoft VS Code\Code.exe'
 npm run test:extension
 npm run test:extension -- --empty-window
+npm run test:syntax -- --toolbar-only
 npm run test:syntax -- --ui-colors-only
 ```
 
@@ -125,13 +126,15 @@ profile. They create temporary profiles, empty extensions directories, and
 temporary workspaces, then remove them after the test processes exit.
 
 - Standard extension-host checks cover activation, the actual webview handshake,
-  export shape, live updates, cancellation, both Apply targets, workspace
+  export shape, live updates, cancellation, both save targets, workspace
   precedence, and unrelated settings. They also restart VS Code with the same
   isolated profile and workspace to check applied UI/syntax inputs, previews,
   and that opening does not write settings. Run just this persistence check
   with `npm run test:extension -- --applied-reload-only`.
-- Empty-window checks cover User Apply without a workspace and reject
+- Empty-window checks cover Save User without a workspace and reject
   workspace-only actions.
+- The toolbar check covers action order, primary styling by scope, Expert
+  focus, Export visibility, and the actual Save and Cancel buttons.
 - Focused UI checks cover native workbench paint and webview controls without
   recapturing the full syntax corpus.
 
@@ -243,7 +246,7 @@ code --install-extension ".\artifacts\themer-lab-0.1.0.vsix" --force
 
 Then run **Developer: Reload Window** and **Themer Lab: Open Theme Builder**.
 Save work and restore or keep any active preview before reloading. Unsaved
-drafts remain in memory; Apply saves the inputs for the selected scope. Use
+drafts remain in memory; saving keeps the inputs for the selected scope. Use
 Install from VSIX if the CLI targets a different profile. F5 remains the
 isolated alternative.
 

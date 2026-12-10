@@ -124,19 +124,22 @@ legend {
   gap: 12px;
 }
 
-.header-toolbar {
+.header-toolbar,
+.toolbar-save-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: 6px;
   min-width: 0;
 }
 
-.toolbar-divider {
-  flex: 0 0 1px;
-  height: 20px;
-  margin: 0 3px;
-  background: var(--lab-border);
+.header-toolbar {
+  column-gap: 12px;
+}
+
+.toolbar-save-actions > .button {
+  white-space: nowrap;
 }
 
 .heading-label,
@@ -263,9 +266,18 @@ legend {
   padding: 6px;
 }
 
-.action-menu .button {
+.action-menu > button {
   width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--vscode-cornerRadius-small, 4px);
+  color: inherit;
+  background: transparent;
   text-align: left;
+}
+
+.action-menu > button:hover {
+  background: var(--vscode-list-hoverBackground);
 }
 
 legend .info-control {

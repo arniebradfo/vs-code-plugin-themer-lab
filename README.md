@@ -49,11 +49,11 @@ Requires **VS Code 1.143.0 or later**.
    The component preview updates immediately.
 5. Adjust the UI and syntax controls until you like the result.
 6. To try the whole editor, turn on **Live Preview** and accept the confirmation.
-7. Choose **Apply** to save to User settings, or use **Apply workspace** in the
-   three-dot menu to save only in the current workspace.
+7. Choose **Save User** for User settings or **Save Workspace** for the current
+   workspace.
 
 The installed themes are **Themer Lab Dark** and **Themer Lab Light**. These are
-the same themes used by Apply and Live Preview, not extra preview-only themes.
+the same themes used when saving and previewing, not extra preview-only themes.
 
 ## Shape the UI
 
@@ -110,31 +110,35 @@ to restore syntax defaults without changing your UI controls. In Manual mode,
 **Reset palette** restores the original seeds without resetting the separate
 Chroma and Lightness controls.
 
-## Preview, apply, or cancel
+## Preview, save, or cancel
 
 | Action | Where changes go |
 | --- | --- |
 | Edit controls with Live Preview off | The panel only. Your active theme stays unchanged. |
 | **Live Preview** | Temporary Workspace settings, after confirmation. |
-| **Apply** | User settings for the current VS Code profile. |
-| **Apply workspace** in the three-dot menu | Workspace settings only. |
+| **Save User** | User settings for the current VS Code profile. |
+| **Save Workspace** | Workspace settings only. |
 | **Cancel**, or close the panel during preview | Restores settings owned by the preview while preserving external edits. |
 
-Live Preview and Apply workspace require an open folder or workspace. User
-Apply, the component gallery, and Export also work in an empty window.
+The save toolbar is ordered **…**, **Cancel**, **Save Workspace**, **Save User**.
+**Save User** is primary unless a saved Workspace theme takes precedence.
+Opening a folder or turning on temporary Live Preview does not switch the
+primary button. **Save Workspace** and Live Preview require an open folder or
+workspace. **Save User**, the component gallery, and Export also work in an
+empty window.
 
-Applying ends Live Preview. Later edits stay in the panel until you preview or
-apply again. When you apply to User settings during a preview, the temporary
-Workspace changes are restored first.
+Saving ends Live Preview. Later edits stay in the panel until you preview or
+save again. **Save User** restores temporary Workspace changes before saving.
 
 **Workspace settings take precedence over User settings.** If the workspace
 already sets its own theme or colors, it can override a User save. Themer Lab
-preserves those settings and warns you. Choose Apply workspace if you want to
-save the new look there.
+preserves those settings and warns you. Choose **Save Workspace** if you want
+to save the new look there. The three-dot menu contains only **Expert**, which
+shows or hides the Baseline fidelity diagnostics without changing settings.
 
 ### Reopen an applied theme
 
-Apply saves the generated UI and syntax settings and, separately, the editable
+Both Save buttons store the generated UI and syntax settings and, separately, the editable
 inputs. When you open Themer Lab after a reload, it restores the inputs and
 previews for the applied **Themer Lab Dark** or **Themer Lab Light** theme.
 The Workspace theme selection wins when set; otherwise the User selection is
@@ -144,7 +148,7 @@ on Live Preview.
 
 Unsaved Dark and Light drafts stay in memory while the extension session runs.
 Closing and reopening the panel keeps them if the applied starting point has
-not changed. Only the last Apply at each scope is saved across reloads. The
+not changed. Only the last save at each scope is kept across reloads. The
 editable inputs are local to the VS Code profile or workspace; copying or
 syncing settings alone does not copy them.
 
@@ -169,7 +173,7 @@ editable inputs.
 
 ## Export your theme
 
-Open the three-dot menu and choose **Export theme**. The JSON file includes UI,
+Choose **Export theme** next to the Themer Lab title. The JSON file includes UI,
 syntax, and bracket colors for the selected Dark or Light mode.
 
 Export does not install or publish a theme. To distribute it as an extension,

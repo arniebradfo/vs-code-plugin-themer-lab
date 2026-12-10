@@ -57,6 +57,8 @@ export interface NativeIconPaint {
     resetVisible: boolean;
     applyDisabled: boolean;
     workspaceApplyDisabled: boolean;
+    primarySaveTarget: "user" | "workspace";
+    expertFocusVisible: boolean;
     anchorColumns: number;
     codeForeground: string;
     inlineCodeForeground: string;
@@ -70,7 +72,7 @@ export interface NativeIconPaint {
 
 interface NativeWebviewAction {
   id: string;
-  event: "click" | "input" | "change";
+  event: "click" | "keyboardClick" | "input" | "change";
   value?: string;
 }
 
@@ -109,7 +111,7 @@ function readThemerIcons(request: { mode?: string; action?: NativeWebviewAction 
     control.focus();
     if (event === "click") {
       control.click();
-    } else {
+    } else if (event !== "keyboardClick") {
       if (control.tagName !== "INPUT") throw new Error(`Themer control ${id} is not an input.`);
       if (value !== undefined) control.value = value;
       control.dispatchEvent(new Event(event, { bubbles: true }));
@@ -120,8 +122,37 @@ function readThemerIcons(request: { mode?: string; action?: NativeWebviewAction 
   const infoSource = app.querySelector<HTMLInputElement>('input[name="info-source"]:checked');
   const paletteMode = app.querySelector<HTMLInputElement>('input[name="syntax-palette-mode"]:checked');
   const reset = app.querySelector<HTMLButtonElement>("#reset-syntax-palette");
-  if (!infoPicker || !infoHex || !infoSource || !paletteMode || !reset) return null;
+  const saveUser = app.querySelector<HTMLButtonElement>("#apply-button");
+  const saveWorkspace = app.querySelector<HTMLButtonElement>("#apply-workspace-button");
+  const expert = app.querySelector<HTMLButtonElement>("#expert-button");
+  const overflow = app.querySelector<HTMLElement>("#workspace-menu");
+  const exportButton = app.querySelector<HTMLButtonElement>("#export-button");
+  if (!infoPicker || !infoHex || !infoSource || !paletteMode || !reset || !saveUser || !saveWorkspace ||
+      !expert || !overflow || !exportButton) return null;
   const errors: string[] = [];
+  const toolbar = [...app.querySelectorAll<HTMLButtonElement>(".toolbar-save-actions > button")];
+  if (toolbar.map((button) => button === menu ? "..." : button.textContent?.trim()).join(" | ") !==
+      "... | Cancel | Save Workspace | Save User") {
+    errors.push("Toolbar actions are missing or out of order.");
+  }
+  const bounds = toolbar.map((button) => button.getBoundingClientRect());
+  if (bounds.some((box, index) => box.left < 0 || box.right > view.innerWidth ||
+      (index > 0 && (box.left < bounds[index - 1]!.right || Math.abs(box.top - bounds[0]!.top) > 1)))) {
+    errors.push("Toolbar actions must fit in order on one row.");
+  }
+  if (overflow.querySelectorAll("button").length !== 1 || expert.textContent?.trim() !== "Expert" ||
+      !exportButton.checkVisibility() || overflow.contains(exportButton)) {
+    errors.push("The overflow must contain only Expert, with Export visible outside it.");
+  }
+  const expertStyle = view.getComputedStyle(expert);
+  if (expertStyle.borderTopWidth !== "0px" || expertStyle.borderRightWidth !== "0px" ||
+      expertStyle.borderBottomWidth !== "0px" || expertStyle.borderLeftWidth !== "0px" ||
+      (!expert.matches(":focus-visible") && expertStyle.outlineStyle !== "none")) {
+    errors.push("Expert must not have a resting outline or button border.");
+  }
+  const primarySaveTarget = saveUser.matches(".primary:not(.secondary)") && saveWorkspace.matches(".secondary:not(.primary)")
+    ? "user"
+    : saveWorkspace.matches(".primary:not(.secondary)") && saveUser.matches(".secondary:not(.primary)") ? "workspace" : null;
   const icons = [...app.querySelectorAll<SVGSVGElement>("svg.codicon")];
   for (const icon of icons) {
     if (icon.getAttribute("aria-hidden") !== "true" || icon.getAttribute("focusable") !== "false" ||
@@ -290,8 +321,11 @@ function readThemerIcons(request: { mode?: string; action?: NativeWebviewAction 
       visibleSeeds: [...app.querySelectorAll<HTMLInputElement>("#syntax-seed-controls input[type=color]")]
         .filter((input) => input.checkVisibility()).map((input) => input.id.replace(/^syntax-|-picker$/g, "")),
       resetVisible: reset.checkVisibility(),
-      applyDisabled: app.querySelector<HTMLButtonElement>("#apply-button")?.disabled,
-      workspaceApplyDisabled: app.querySelector<HTMLButtonElement>("#apply-workspace-button")?.disabled,
+      applyDisabled: saveUser.disabled,
+      workspaceApplyDisabled: saveWorkspace.disabled,
+      primarySaveTarget,
+      expertFocusVisible: app.ownerDocument.activeElement === expert && expert.matches(":focus-visible") &&
+        expertStyle.outlineStyle !== "none" && parseFloat(expertStyle.outlineWidth) > 0,
       anchorColumns: severityGrid ? view.getComputedStyle(severityGrid).gridTemplateColumns.split(" ").length : 0,
       codeForeground: view.getComputedStyle(app.querySelector<HTMLElement>(".code-sample > code")!).color,
       inlineCodeForeground: view.getComputedStyle(app.querySelector<HTMLElement>(".preview-description code")!).color,
@@ -846,9 +880,11 @@ export class NativeRenderer {
         if (!Array.isArray(controls.visibleSeeds) || !controls.visibleSeeds.every((seed): seed is string => typeof seed === "string") ||
             typeof controls.resetVisible !== "boolean" || typeof controls.applyDisabled !== "boolean" ||
             typeof controls.workspaceApplyDisabled !== "boolean" || typeof controls.anchorColumns !== "number" ||
+            (controls.primarySaveTarget !== "user" && controls.primarySaveTarget !== "workspace") ||
+            typeof controls.expertFocusVisible !== "boolean" ||
             typeof controls.evaluationHidden !== "boolean" || typeof controls.evaluationRows !== "number" ||
             typeof controls.accentActiveItems !== "boolean") {
-          throw new Error("Invalid native syntax or apply control state.");
+          throw new Error("Invalid native syntax or toolbar control state.");
         }
         const result: NativeIconPaint = {
           viewportWidth: frame.viewportWidth, mode: requireString(frame.mode, "Native Themer mode"),
@@ -860,6 +896,8 @@ export class NativeRenderer {
             paletteMode: requireString(controls.paletteMode, "Native syntax palette mode"),
             visibleSeeds: controls.visibleSeeds, resetVisible: controls.resetVisible,
             applyDisabled: controls.applyDisabled, workspaceApplyDisabled: controls.workspaceApplyDisabled,
+            primarySaveTarget: controls.primarySaveTarget,
+            expertFocusVisible: controls.expertFocusVisible,
             anchorColumns: controls.anchorColumns,
             codeForeground: requireString(controls.codeForeground, "Native preview code foreground"),
             inlineCodeForeground: requireString(controls.inlineCodeForeground, "Native preview inline-code foreground"),
@@ -880,10 +918,18 @@ export class NativeRenderer {
   }
 
   async webviewControl(action: NativeWebviewAction): Promise<void> {
+    if (action.event === "keyboardClick") await this.focusWindow();
     const deadline = Date.now() + 15_000;
     while (Date.now() < deadline) {
       const value = await this.inspectWebviews(readThemerIcons, { action });
-      if (value !== null) return;
+      if (value !== null) {
+        if (action.event === "keyboardClick") {
+          const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+          await this.request("Input.dispatchKeyEvent", { ...enter, type: "keyDown", text: "\r" });
+          await this.request("Input.dispatchKeyEvent", { ...enter, type: "keyUp" });
+        }
+        return;
+      }
       await new Promise((resolve) => setTimeout(resolve, 150));
     }
     throw new Error(`Timed out interacting with native Themer control ${action.id}.`);

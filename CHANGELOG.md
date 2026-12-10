@@ -4,6 +4,8 @@
 
 - Reopen the editable UI and syntax inputs for an applied Themer Lab theme
   after a window reload, without changing theme settings on open.
+- Show both Save targets in the toolbar and emphasize the scope that controls
+  the active theme. Keep Export beside the title and Expert in the overflow.
 
 ## [0.1.1] - 2026-11-23
 

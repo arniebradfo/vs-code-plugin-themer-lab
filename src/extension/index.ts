@@ -52,6 +52,15 @@ class ThemerController {
   private get workspaceAvailable() {
     return vscode.workspace.workspaceFile !== undefined || (vscode.workspace.workspaceFolders?.length ?? 0) > 0;
   }
+  private get primarySaveTarget(): ThemeSettingsTarget {
+    if (!this.workspaceAvailable) return "user";
+    // A journal's null previous theme means the Workspace theme was unset before preview.
+    const previous = this.preview.previousTheme;
+    const theme = previous === undefined
+      ? vscode.workspace.getConfiguration("workbench").inspect<string>("colorTheme")?.workspaceValue
+      : previous;
+    return typeof theme === "string" && theme.length > 0 ? "workspace" : "user";
+  }
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -68,7 +77,12 @@ class ThemerController {
     if (this.recoveryPending) {
       this.status = "An unfinished theme settings operation needs recovery. Restore or keep it before applying another theme.";
     }
-    context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => this.sendState()));
+    context.subscriptions.push(
+      vscode.workspace.onDidChangeWorkspaceFolders(() => this.sendState()),
+      vscode.workspace.onDidChangeConfiguration((event) => {
+        if (event.affectsConfiguration("workbench.colorTheme")) this.sendState();
+      })
+    );
   }
 
   async updateThemeNames(): Promise<void> {
@@ -306,6 +320,7 @@ class ThemerController {
       },
       livePreview: this.preview.active,
       workspaceAvailable: this.workspaceAvailable,
+      primarySaveTarget: this.primarySaveTarget,
       recoveryPending: this.recoveryPending || this.previewFaulted,
       busy: this.busy,
       status: this.appliedNotice && !this.preview.active && !this.userApply.active
@@ -438,7 +453,7 @@ class ThemerController {
     }
     this.previewFaulted = false;
     this.recoveryPending = false;
-    this.status = `Live preview is active on ${previewThemeNames[this.parameters.mode]}; bracket colorization is enabled. Cancel restores; Apply saves to User settings; Apply workspace keeps workspace settings.`;
+    this.status = `Live preview is active on ${previewThemeNames[this.parameters.mode]}; bracket colorization is enabled. Cancel restores; Save User and Save Workspace save to their named scopes.`;
     this.sendState();
   }
 
@@ -461,7 +476,7 @@ class ThemerController {
     try {
       const { palette, syntax } = generateTheme(this.reference, this.parameters, this.syntaxParameters, this.syntaxFit);
       await this.preview.update(themeColors(palette, syntax.palette, syntax.brackets), syntax.palette, this.parameters.mode);
-      this.status = "Live workspace theme updated. Cancel restores; Apply saves to User settings; Apply workspace keeps workspace settings.";
+      this.status = "Live workspace theme updated. Cancel restores; Save User and Save Workspace save to their named scopes.";
       this.sendState();
     } catch (error) {
       this.previewFaulted = true;
@@ -513,7 +528,7 @@ class ThemerController {
       throw new Error("Restore or keep the unfinished theme settings operation before applying another theme.");
     }
     if (target === "workspace" && !this.workspaceAvailable) {
-      throw new Error("Open a folder or workspace before choosing Apply workspace. Apply saves to User settings without a workspace.");
+      throw new Error("Open a folder or workspace before choosing Save Workspace. Save User works without a workspace.");
     }
     try {
       await this.updateThemeNames();
@@ -561,7 +576,7 @@ class ThemerController {
         editor.inspect("semanticTokenColorCustomizations")?.workspaceValue,
         editor.inspect("bracketPairColorization.enabled")?.workspaceValue
       ].some((value) => value !== undefined)) {
-        void vscode.window.showWarningMessage("Themer Lab saved the theme to User settings. Existing workspace settings were preserved and may override its theme, colors, syntax or bracket colorization in this window. Use Apply workspace to save this theme to the workspace instead.");
+        void vscode.window.showWarningMessage("Themer Lab saved the theme to User settings. Existing workspace settings were preserved and may override its theme, colors, syntax or bracket colorization in this window. Use Save Workspace to save this theme to the workspace instead.");
       }
     }
     this.sendState();
