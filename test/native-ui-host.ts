@@ -576,7 +576,7 @@ export async function run(): Promise<void> {
       await waitFor(() => api.getState().parameters.infoSource === "custom" && api.getState().parameters.info === "#5588bb",
         `${mode} valid Info hex editing selects Custom`);
       console.log(`PASS ${mode}: always-editable Info color aligns with severity inputs, source radios update the displayed value, edits select Custom and invalid edits recover.`);
-      for (const width of [320, 400, 540, 800, 1200]) {
+      for (const [width, manualColorColumns] of [[320, 1], [400, 2], [540, 3], [800, 4], [1200, 4]] as const) {
         await renderer.webviewIcons(width, mode);
         for (const { key, parameter, slider } of [
           { key: "autoChroma", parameter: "chromaMode", slider: "chromaBoost" },
@@ -607,6 +607,7 @@ export async function run(): Promise<void> {
             await renderer.webviewControl({ id: "syntax-blue-picker", event: "change" });
             await waitFor(() => api.getState().syntax.resolved.colors.blue === "#a75287", `${mode} anchored picker reaches host`);
           } else if (paletteMode === "manual") {
+            assert.equal(frame.controls.manualColorColumns, manualColorColumns, `${mode}/${width}: Manual syntax color columns`);
             await renderer.webviewControl({ id: "reset-syntax-palette", event: "click" });
             const originalBlue = fitSyntaxModel(references[mode]).parameters.blue;
             await waitFor(() => api.getState().syntax.parameters.blue === originalBlue, `${mode} manual palette reset`);
@@ -614,7 +615,7 @@ export async function run(): Promise<void> {
           }
         }
       }
-      console.log(`PASS ${mode}: real Auto/Anchored/Manual radios, editable anchor and Manual-only adjacent reset reach the host, with complete grids and no clipping at five exact widths.`);
+      console.log(`PASS ${mode}: real Auto/Anchored/Manual radios, editable anchor and Manual-only adjacent reset reach the host, with responsive color grids and no clipping at five exact widths.`);
       console.log(`PASS ${mode}: switch-first Personality, one-line syntax selectors, two-line Manual adjustments and right-aligned Anchor controls remain accessible at five exact widths.`);
     }
     for (const mode of themeModes) {

@@ -58,6 +58,7 @@ export interface NativeIconPaint {
     applyDisabled: boolean;
     workspaceApplyDisabled: boolean;
     anchorColumns: number;
+    manualColorColumns: number;
     codeForeground: string;
     inlineCodeForeground: string;
     statusText: string;
@@ -248,10 +249,15 @@ function readThemerIcons(request: { mode?: string; action?: NativeWebviewAction 
       }
     }
   }
+  let manualColorColumns = 0;
   for (const grid of app.querySelectorAll<HTMLElement>(".control-grid,.syntax-color-grid,.syntax-adjustments,.syntax-auto-palette,.sample-buttons")) {
     if (!grid.checkVisibility()) continue;
     const count = [...grid.children].filter((child) => child.checkVisibility()).length;
     const columns = view.getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+    if (grid.id === "syntax-seed-controls" && paletteMode.value === "manual") {
+      manualColorColumns = columns;
+      if (columns === 3) continue;
+    }
     if (count > 0 && count % columns !== 0) errors.push(`Incomplete control grid: ${grid.className} (${count}/${columns}).`);
   }
   for (const label of app.querySelectorAll<HTMLElement>(".segment > span")) {
@@ -293,6 +299,7 @@ function readThemerIcons(request: { mode?: string; action?: NativeWebviewAction 
       applyDisabled: app.querySelector<HTMLButtonElement>("#apply-button")?.disabled,
       workspaceApplyDisabled: app.querySelector<HTMLButtonElement>("#apply-workspace-button")?.disabled,
       anchorColumns: severityGrid ? view.getComputedStyle(severityGrid).gridTemplateColumns.split(" ").length : 0,
+      manualColorColumns,
       codeForeground: view.getComputedStyle(app.querySelector<HTMLElement>(".code-sample > code")!).color,
       inlineCodeForeground: view.getComputedStyle(app.querySelector<HTMLElement>(".preview-description code")!).color,
       statusText: app.querySelector("#status-text")?.textContent ?? "",
@@ -846,6 +853,7 @@ export class NativeRenderer {
         if (!Array.isArray(controls.visibleSeeds) || !controls.visibleSeeds.every((seed): seed is string => typeof seed === "string") ||
             typeof controls.resetVisible !== "boolean" || typeof controls.applyDisabled !== "boolean" ||
             typeof controls.workspaceApplyDisabled !== "boolean" || typeof controls.anchorColumns !== "number" ||
+            typeof controls.manualColorColumns !== "number" ||
             typeof controls.evaluationHidden !== "boolean" || typeof controls.evaluationRows !== "number" ||
             typeof controls.accentActiveItems !== "boolean") {
           throw new Error("Invalid native syntax or apply control state.");
@@ -861,6 +869,7 @@ export class NativeRenderer {
             visibleSeeds: controls.visibleSeeds, resetVisible: controls.resetVisible,
             applyDisabled: controls.applyDisabled, workspaceApplyDisabled: controls.workspaceApplyDisabled,
             anchorColumns: controls.anchorColumns,
+            manualColorColumns: controls.manualColorColumns,
             codeForeground: requireString(controls.codeForeground, "Native preview code foreground"),
             inlineCodeForeground: requireString(controls.inlineCodeForeground, "Native preview inline-code foreground"),
             statusText: requireString(controls.statusText, "Native command status"),

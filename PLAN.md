@@ -219,7 +219,8 @@ manual help explains still-active lightness/chroma dependencies.
 
 The title and workspace actions share one compact header. Controls use segmented
 radios, switches, local Codicon info/chevron artwork, top section separators, and
-inset hex-input focus borders. Count-specific container grids keep complete rows.
+inset hex-input focus borders. Count-specific container grids keep complete rows
+except when the Manual syntax grid uses three columns.
 The component window aligns with the cards without an outer Preview card or
 host-sync badge; real-editor sample actions sit inside Syntax colors. Native
 details/summary keyboard behavior and existing workspace ownership remain intact.

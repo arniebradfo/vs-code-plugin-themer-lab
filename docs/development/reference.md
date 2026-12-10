@@ -69,11 +69,12 @@ intentionally changed palette.
 
 ### Panel layout
 
-Controls form one vertical stack at every width. Each grid uses complete rows:
-three controls use three or one columns; four use four, two, or one; eight use
-four, two, or one. Color fields fit down to 130px: three-column color rows start
-at 430px of card content width. Info source choices stack inside a narrow color
-column. Container widths determine the column counts.
+Controls form one vertical stack at every width. Container widths determine the
+column counts. Three-field UI color groups use one or three columns; four-control
+groups use one, two, or four. Manual syntax colors use one column below 280px,
+two from 280px, three from 430px, and four from 580px of card content width. At
+430px, three 130px color fields fit with two 20px gaps. Info source choices stack
+inside a narrow color column.
 
 1. **Themer Lab header:** title/help on the left; Live Preview, the three-dot
    overflow menu, Cancel, and Apply on the right. Apply saves to User settings;
