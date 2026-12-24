@@ -94,7 +94,7 @@
   },
   "devDependencies": {
     "@types/culori": "^4.0.1",
-    "@types/node": "^22.15.0",
+    "@types/node": "^22.20.8",
     "@types/vscode": "~1.140.0",
     "@types/xml2js": "^0.4.14",
     "@types/yauzl": "^3.4.0",
@@ -102,10 +102,10 @@
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "4.1.2-0",
     "esbuild": "^0.28.2",
-    "marked": "^18.2.1",
+    "marked": "^18.4.2",
     "parse5": "^8.1.1",
-    "tsx": "^4.19.4",
-    "typescript": "^7.0.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
     "xml2js": "^0.6.2",
     "yauzl": "^3.4.0",
     "yazl": "^3.3.1"
